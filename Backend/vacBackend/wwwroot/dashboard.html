@@ -12,39 +12,131 @@
     <div id="contenido"></div>
 
     <script>
-                // @ts-nocheck
+        // @ts-check
 
-                const token = localStorage.getItem('token');
+        /** @type {string | null} */
+        const token = localStorage.getItem('token');
 
-                if (!token) {
-                    window.location.href = 'index.html';
+        if (token === null) {
+            window.location.href = 'index.html';
+        } else {
+            /** @type {HTMLElement | null} */
+            const titulo = document.getElementById('titulo');
+
+            /** @type {HTMLElement | null} */
+            const contenido = document.getElementById('contenido');
+
+            /** @type {string | null} */
+            let rol = null;
+
+            try {
+                const payload = JSON.parse(atob(token.split('.')[1]));
+                rol = payload.role || payload.Role || payload['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'] || null;
+            } catch (e) {
+                console.error('Token inválido');
+            }
+
+            if (titulo !== null && contenido !== null) {
+                if (rol === 'Manager') {
+                    titulo.textContent = 'Panel de Manager';
+                    contenido.innerHTML = '<p>Aquí irá el listado de solicitudes pendientes.</p>';
                 } else {
-                    const titulo = document.getElementById('titulo');
-                    const contenido = document.getElementById('contenido');
+                    titulo.textContent = 'Panel de Empleado';
+                    cargarMisSolicitudes(contenido);
+                }
+            }
+        }
 
-                    let rol = null;
-                    try {
-                        const payload = JSON.parse(atob(token.split('.')[1]));
-                        rol = payload.role || payload.Role || payload['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'];
-                    } catch (e) {
-                        console.error('Token inválido');
-                    }
+        /**
+         * @param {HTMLElement} contenido
+         * @returns {Promise<void>}
+         */
+        async function cargarMisSolicitudes(contenido) {
+            contenido.innerHTML = '<p>Cargando solicitudes...</p>';
 
-                    if (titulo && contenido) {
-                        if (rol === 'Manager') {
-                            titulo.textContent = 'Panel de Manager';
-                            contenido.innerHTML = '<p>Aquí irá el listado de solicitudes pendientes.</p>';
-                        } else {
-                            titulo.textContent = 'Panel de Empleado';
-                            contenido.innerHTML = '<p>Aquí irá el saldo y las solicitudes del empleado.</p>';
-                        }
-                    }
+            const respuesta = await fetch('/api/Vacations', {
+                method: 'GET',
+                headers: {
+                    'Authorization': 'Bearer ' + token
+                }
+            });
+
+            if (!respuesta.ok) {
+                contenido.innerHTML = '<p style="color:red;">Error al cargar las solicitudes</p>';
+                return;
+            }
+
+            
+            const solicitudes = await respuesta.json();
+            console.log('respuesta completa:', solicitudes);
+            console.log('primer item:', solicitudes[0]);
+            console.log('nombres reales:', solicitudes[0] ? Object.keys(solicitudes[0]) : 'lista vacia');
+
+            if (!Array.isArray(solicitudes) || solicitudes.length === 0) {
+                contenido.innerHTML = '<p>No tienes solicitudes.</p>';
+                return;
+            }
+
+            let html = '<ul>';
+
+            solicitudes.forEach(function (sol) {
+                const id = sol.id ?? sol.Id;
+                const inicio = sol.fechaInicio ?? sol.FechaInicio ?? '';
+                const fin = sol.fechaFin ?? sol.FechaFin ?? '';
+                const dias = sol.diasHabiles ?? sol.DiasHabiles ?? '';
+                const estadoId = sol.estadoId ?? sol.EstadoId ?? '';
+                const motivo = sol.motivo ?? sol.Motivo ?? '';
+                var estado = 'n/a';
+                if (estadoId === 1) estado = 'Pendiente';
+                else if (estadoId === 2) estado = 'Aprobada';
+                else if (estadoId === 3) estado = 'Rechazada';
+
+                console.log('item', { id, inicio, fin, dias, estado, motivo });
+
+                html += '<li>';
+                html += 'Del ' + inicio + ' al ' + fin + ' (' + dias + ' días) - Estado: <strong>' + estado + '</strong>';
+                if (motivo) html += ' - ' + motivo;
+
+                if (estado === 'Pendiente' || estado === 'Pending' || estado === 'pendiente') {
+                    html += ' <button onclick="cancelarSolicitud(' + id + ')">Cancelar</button>';
                 }
 
-                function cerrarSesion() {
-                    localStorage.removeItem('token');
-                    window.location.href = 'index.html';
+                html += '</li>';
+            });
+
+            html += '</ul>';
+            contenido.innerHTML = html;
+        }
+
+        /**
+         * @param {number} id
+         * @returns {Promise<void>}
+         */
+        async function cancelarSolicitud(id) {
+            if (!confirm('¿Cancelar esta solicitud?')) return;
+
+            const respuesta = await fetch('/api/VacationRequests/' + id, {
+                method: 'DELETE',
+                headers: {
+                    'Authorization': 'Bearer ' + token
                 }
+            });
+
+            if (respuesta.ok) {
+                /** @type {HTMLElement | null} */
+                const contenido = document.getElementById('contenido');
+                if (contenido !== null) {
+                    await cargarMisSolicitudes(contenido);
+                }
+            } else {
+                alert('No se pudo cancelar la solicitud');
+            }
+        }
+
+        function cerrarSesion() {
+            localStorage.removeItem('token');
+            window.location.href = 'index.html';
+        }
     </script>
 
 </body>
