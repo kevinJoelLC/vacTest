@@ -1,0 +1,6 @@
+@vacBackend_HostAddress = http://localhost:5075
+
+GET {{vacBackend_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

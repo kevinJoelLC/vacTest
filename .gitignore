@@ -1,6 +1,11 @@
 #logs
 Database/scripts/*.log
+
 #secrets
 
 
 #local env conf
+.vs/
+bin/
+obj/
+*.user
