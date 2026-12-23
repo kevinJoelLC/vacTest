@@ -129,13 +129,24 @@ namespace vacBackend.Controllers
         }
 
         [HttpDelete("{id:int}")]
-        [Authorize(Roles = "empleado")]
+        [Authorize(Roles = "Manager, Empleado")]
         public async Task<IActionResult> Cancel(int id)
         {
-            // var employeeId = GetCurrentEmployeeId();
-            // var result = await _service.CancelAsync(employeeId, id);
-            // if (result.IsSuccess) return NoContent();
-            // return result.Error.Contains("no encontrada") ? NotFound() : BadRequest(result.Error);
+            if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var employeeId))
+                return Unauthorized();
+
+            // Filtra por id y dueño a la vez
+            var solicitud = await _context.SolicitudesVacaciones
+                .FirstOrDefaultAsync(s => s.Id == id && s.EmpleadoId == employeeId);
+
+            if (solicitud is null)
+                return NotFound();
+
+            if (solicitud.EstadoId != 1)   // 1 = Pendiente
+                return Conflict("Solo se pueden eliminar solicitudes pendientes.");
+
+            _context.SolicitudesVacaciones.Remove(solicitud);
+            await _context.SaveChangesAsync();
 
             return NoContent();
         }
@@ -143,35 +154,87 @@ namespace vacBackend.Controllers
         // ========== Manager ==========
 
         [HttpGet("pending")]
-        [Authorize(Roles = "manager")]
+        [Authorize(Roles = "Manager")]
         public async Task<IActionResult> GetPending()
         {
-            // var result = await _service.GetPendingAsync();
-            // return Ok(result);
+            if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var managerId))
+                return Unauthorized();
 
-            return Ok();
+            var solicitudes = await _context.SolicitudesVacaciones
+                .AsNoTracking()
+                .Where(s => s.EstadoId == 1              // 1 = Pendiente
+                         && s.EmpleadoId != managerId)   
+                .OrderBy(s => s.FechaCreacion)           
+                .Select(s => new
+                {
+                    s.Id,
+                    s.EmpleadoId,
+                    Empleado = s.Empleado.Nombre,
+                    s.FechaInicio,
+                    s.FechaFin,
+                    s.DiasHabiles,
+                    s.Motivo,
+                    s.FechaCreacion
+                })
+                .ToListAsync();
+
+            return Ok(solicitudes);
         }
 
         [HttpPut("{id:int}/approve")]
-        [Authorize(Roles = "manager")]
+        [Authorize(Roles = "Manager")]
         public async Task<IActionResult> Approve(int id)
         {
-            // var managerId = GetCurrentEmployeeId();
-            // var result = await _service.ApproveAsync(managerId, id);
-            // return result.IsSuccess ? Ok() : BadRequest(result.Error);
+            if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var managerId))
+                return Unauthorized();
 
-            return Ok();
+            var solicitud = await _context.SolicitudesVacaciones
+                .FirstOrDefaultAsync(s => s.Id == id);
+
+            if (solicitud is null)
+                return NotFound();
+
+            if (solicitud.EmpleadoId == managerId)
+                return StatusCode(StatusCodes.Status403Forbidden,
+                    "Only others requests please");
+
+            if (solicitud.EstadoId != 1)   // 1 = Pending
+                return Conflict("Only pending requests please.");
+
+            solicitud.EstadoId = 2;        // 2 = Approved
+            solicitud.ManagerId = managerId;
+            solicitud.FechaGestion = DateTime.UtcNow;
+
+            await _context.SaveChangesAsync();
+
+            return NoContent();
         }
 
         [HttpPut("{id:int}/reject")]
-        [Authorize(Roles = "manager")]
+        [Authorize(Roles = "Manager")]
         public async Task<IActionResult> Reject(int id)
         {
-            // var managerId = GetCurrentEmployeeId();
-            // var result = await _service.RejectAsync(managerId, id);
-            // return result.IsSuccess ? Ok() : BadRequest(result.Error);
+            if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var managerId))
+                return Unauthorized();
 
-            return Ok();
+            var solicitud = await _context.SolicitudesVacaciones
+                .FirstOrDefaultAsync(s => s.Id == id);
+
+            if (solicitud is null)
+                return NotFound();
+
+            
+
+            if (solicitud.EstadoId != 1)   // 1 = pending
+                return Conflict("Only pending requests");
+
+            solicitud.EstadoId = 3;        // 3 = Rejected
+            solicitud.ManagerId = managerId;
+            solicitud.FechaGestion = DateTime.UtcNow;
+
+            await _context.SaveChangesAsync();
+
+            return NoContent();
         }
         
 
