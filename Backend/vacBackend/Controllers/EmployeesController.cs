@@ -15,26 +15,37 @@ namespace vacBackend.Controllers
         public EmployeesController (VacacionesDbContext context){
             _context = context;
         }
-         
+
         // private readonly IEmployeeService _employeeService;
 
         // public EmployeesController(IEmployeeService employeeService)
         // {
         //     _employeeService = employeeService;
         // }
+        [Authorize(Roles = "Manager")]
+        [HttpGet("Employees")]
+        public async Task<ActionResult<IEnumerable<Empleado>>> GetCurrentEmployees()
+        {
+            var employees = await _context.Empleados.ToListAsync();
+            //var employeeId = GetCurrentEmployeeId();
+            // var result = await _employeeService.GetByIdAsync(employeeId);
+            // return result is null ? NotFound() : Ok(result);
 
+            return Ok(employees); //200
+        }
+
+        [Authorize(Roles = "Manager,Empleado")]
         [HttpGet("me")]
         public async Task<ActionResult<IEnumerable<Empleado>>> GetCurrentEmployee()
         {
             var empID = 1;
-            var empData= await _context.Empleados.FindAsync(2);
+            var result= await _context.Empleados.FindAsync(2);
             //var employeeId = GetCurrentEmployeeId();
             // var result = await _employeeService.GetByIdAsync(employeeId);
-            // return result is null ? NotFound() : Ok(result);
-            
-            return Ok(empData); //200
+            return result is null ? NotFound() : Ok(result);
         }
 
+        [Authorize(Roles = "Manager")]
         [HttpGet("statistics")]
         public async Task<IActionResult> GetCurrentStatistics()
         {
