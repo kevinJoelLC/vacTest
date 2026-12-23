@@ -2,13 +2,13 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 using vacBackend.Models;
 
 namespace vacBackend.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-    //[Authorize]
     public class EmployeesController : ControllerBase
     {
         private readonly VacacionesDbContext _context;
@@ -16,33 +16,42 @@ namespace vacBackend.Controllers
             _context = context;
         }
 
-        // private readonly IEmployeeService _employeeService;
-
-        // public EmployeesController(IEmployeeService employeeService)
-        // {
-        //     _employeeService = employeeService;
-        // }
+        
         [Authorize(Roles = "Manager")]
         [HttpGet("Employees")]
         public async Task<ActionResult<IEnumerable<Empleado>>> GetCurrentEmployees()
         {
-            var employees = await _context.Empleados.ToListAsync();
-            //var employeeId = GetCurrentEmployeeId();
-            // var result = await _employeeService.GetByIdAsync(employeeId);
-            // return result is null ? NotFound() : Ok(result);
-
+            var employees = await _context.Empleados.Select(e => new { e.Id, e.Nombre, e.Email, e.RolId, e.Rol, e.FechaCreacion, e.DiasDisponiblesVacaciones }).ToListAsync();
             return Ok(employees); //200
+        }
+
+        [Authorize(Roles = "Manager")]
+        [HttpGet("{id:int}")]
+        public async Task<IActionResult> GetById(int id)
+        {
+            var employee = await _context.Empleados
+                .AsNoTracking()
+                .Where(e => e.Id == id)
+                .Select(e => new { e.Id, e.Nombre, e.Email, e.RolId })
+                .FirstOrDefaultAsync();
+
+            return employee is null ? NotFound() : Ok(employee);
         }
 
         [Authorize(Roles = "Manager,Empleado")]
         [HttpGet("me")]
         public async Task<ActionResult<IEnumerable<Empleado>>> GetCurrentEmployee()
         {
-            var empID = 1;
-            var result= await _context.Empleados.FindAsync(2);
-            //var employeeId = GetCurrentEmployeeId();
-            // var result = await _employeeService.GetByIdAsync(employeeId);
-            return result is null ? NotFound() : Ok(result);
+            var email = User.FindFirstValue(ClaimTypes.Email);
+            if (email is null) return Unauthorized();
+
+            var employee = await _context.Empleados
+                .AsNoTracking()
+                .Where(e => e.Email == email)
+                .Select(e => new { e.Id, e.Nombre, e.Email, e.RolId, e.Rol, e.FechaCreacion,e.DiasDisponiblesVacaciones})
+                .FirstOrDefaultAsync();
+
+            return employee is null ? NotFound() : Ok(employee);
         }
 
         [Authorize(Roles = "Manager")]
