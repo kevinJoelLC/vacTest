@@ -1,0 +1,51 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Dashboard</title>
+</head>
+<body>
+
+    <h2 id="titulo">Cargando...</h2>
+    <button onclick="cerrarSesion()">Cerrar sesión</button>
+    <hr>
+    <div id="contenido"></div>
+
+    <script>
+                // @ts-nocheck
+
+                const token = localStorage.getItem('token');
+
+                if (!token) {
+                    window.location.href = 'index.html';
+                } else {
+                    const titulo = document.getElementById('titulo');
+                    const contenido = document.getElementById('contenido');
+
+                    let rol = null;
+                    try {
+                        const payload = JSON.parse(atob(token.split('.')[1]));
+                        rol = payload.role || payload.Role || payload['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'];
+                    } catch (e) {
+                        console.error('Token inválido');
+                    }
+
+                    if (titulo && contenido) {
+                        if (rol === 'Manager') {
+                            titulo.textContent = 'Panel de Manager';
+                            contenido.innerHTML = '<p>Aquí irá el listado de solicitudes pendientes.</p>';
+                        } else {
+                            titulo.textContent = 'Panel de Empleado';
+                            contenido.innerHTML = '<p>Aquí irá el saldo y las solicitudes del empleado.</p>';
+                        }
+                    }
+                }
+
+                function cerrarSesion() {
+                    localStorage.removeItem('token');
+                    window.location.href = 'index.html';
+                }
+    </script>
+
+</body>
+</html>

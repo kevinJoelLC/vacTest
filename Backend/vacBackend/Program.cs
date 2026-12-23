@@ -42,6 +42,10 @@ app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+ 
+//html web pages
+app.UseStaticFiles();
+app.UseDefaultFiles();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
