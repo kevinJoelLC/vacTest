@@ -1,0 +1,73 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Login</title>
+</head>
+<body>
+
+    <h2>Iniciar sesión</h2>
+
+    <form id="formLogin">
+        <div>
+            <label>Email:</label><br>
+            <input type="email" id="email" required>
+        </div>
+        <br>
+
+        <div>
+            <label>Contraseña:</label><br>
+            <input type="password" id="password" required>
+        </div>
+        <br>
+
+        <button type="submit">Entrar</button>
+    </form>
+
+    <p id="mensaje"></p>
+
+    <script>
+                document.getElementById('formLogin').addEventListener('submit', async function (event) {
+                    event.preventDefault();
+
+                    const email = document.getElementById('email').value;
+                    const password = document.getElementById('password').value;
+                    const mensaje = document.getElementById('mensaje');
+
+                    mensaje.textContent = 'Enviando...';
+                    mensaje.style.color = 'black';
+
+                    try {
+                        const respuesta = await fetch('/api/Auth/login', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify({
+                                email: email,
+                                contrasena: password
+                            })
+                        });
+
+                        if (respuesta.ok) {
+                            const datos = await respuesta.json();
+                            localStorage.setItem('token', datos.token);
+
+                            mensaje.style.color = 'green';
+                            mensaje.textContent = 'Login correcto. Token guardado.';
+                            console.log('Token:', datos.token);
+                            window.location.href = 'dashboard.html';
+                        } else {
+                            mensaje.style.color = 'red';
+                            mensaje.textContent = 'Email o contraseña incorrectos';
+                        }
+                    } catch (error) {
+                        mensaje.style.color = 'red';
+                        mensaje.textContent = 'No se pudo conectar con el servidor';
+                        console.error(error);
+                    }
+                });
+    </script>
+
+</body>
+</html>
